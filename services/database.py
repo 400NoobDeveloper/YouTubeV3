@@ -8,7 +8,7 @@ import time
 
 from motor.motor_asyncio import AsyncIOMotorClient
 
-from core import config
+from services import variables as config
 
 log = logging.getLogger("bot")
 
