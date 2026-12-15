@@ -35,8 +35,8 @@ from pyrogram.types import (
     Message,
 )
 
-from core import config
-from core.database import db
+from services import variables as config
+from services.database import db
 from core.log_channel import log_download_start, log_forward_file
 from core.progress import ProgressTracker
 from core.queue_manager import queue_manager
@@ -47,8 +47,8 @@ from helpers import status as task_status
 from helpers.force_sub import enforce, is_subscribed
 from helpers.format_menu import MODES, formats_keyboard, formats_text, has_kind, type_keyboard, type_text
 from helpers.utils import disk_needed_bytes, free_disk_bytes, human_eta, human_size, split_limit_bytes
-from plugins.bsetting import admin_filter
-from plugins.usetting import _usersetting_keyboard, _usersetting_text
+from controls.bsetting import admin_filter
+from controls.usetting import _usersetting_keyboard, _usersetting_text
 
 log = logging.getLogger("bot")
 

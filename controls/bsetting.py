@@ -55,7 +55,7 @@ from pyrogram.types import (
     Message,
 )
 
-from core import config
+from services import variables as config
 from core import cookies_store
 from core import settings_store as store
 from helpers.force_sub import channel, int_or_str, parse_buttons

@@ -25,7 +25,7 @@ from pyrogram.types import (
     Message,
 )
 
-from core.database import db
+from services.database import db
 from core.thumbnail import thumbnail_path
 from helpers import messages, panel
 
