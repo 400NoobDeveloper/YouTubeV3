@@ -19,8 +19,8 @@ from pyrogram.errors import FloodWait
 from pyrogram.handlers.handler import Handler
 from pyrogram.types import BotCommand
 
-from core import config
-from core.database import db
+from services import variables as config
+from services.database import db
 from core import cookies_store, settings_store
 from core.health_server import start_health_server
 from core.ytdlp_client import log_runtime_diagnostics
@@ -547,7 +547,7 @@ async def main() -> None:
         api_hash=config.API_HASH,
         bot_token=config.BOT_TOKEN,
         workdir=config.SESSION_DIR,
-        plugins=dict(root="plugins"),
+        plugins=dict(root="controls"),
         workers=config.TG_WORKERS,
         max_concurrent_transmissions=config.TG_MAX_CONCURRENT_TRANSMISSIONS,
     )
