@@ -21,10 +21,21 @@ from pyrogram.types import BotCommand
 
 from services import variables as config
 from services.database import db
-from core import cookies_store, settings_store
-from core.health_server import start_health_server
-from core.ytdlp_client import log_runtime_diagnostics
-from helpers import downloader as _downloader, playlist as _playlist
+from aiohttp import web
+
+
+async def start_health_server():
+    """Tiny HTTP server so Render/Koyeb see an open port."""
+    async def _ok(_request):
+        return web.Response(text="OK")
+
+    app = web.Application()
+    app.router.add_get("/", _ok)
+    app.router.add_get("/health", _ok)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", int(os.environ.get("PORT", "8080"))).start()
+    return runner
 
 logging.basicConfig(
     level=logging.INFO,
@@ -495,24 +506,8 @@ async def _start_bot(bot: Client) -> None:
             await asyncio.sleep(wait)
 
 
-def _register_helper_handlers(bot: Client) -> None:
-    """helpers/downloader.py and helpers/playlist.py hold handlers but sit outside
-    plugins/, so Pyrogram's plugin loader never sees them. Register them here."""
-    count = 0
-    for module in (_downloader, _playlist):
-        for name, obj in vars(module).items():
-            for handler, group in getattr(obj, "handlers", []):
-                if isinstance(handler, Handler) and isinstance(group, int):
-                    bot.add_handler(handler, group)
-                    count += 1
-                    log.info("Registered %s(\"%s\") in group %s from %s",
-                             type(handler).__name__, name, group, module.__name__)
-    log.info("Registered %d handler(s) from helpers/", count)
-
-
 async def main() -> None:
     _check_config()
-    log_runtime_diagnostics()      # yt-dlp version + JS runtime check + download tuning (shows up in the logs)
 
     # asyncio's default thread pool is only (CPU count + 4) threads, and every download (yt-dlp), every
     # ffprobe / ffmpeg run and every info fetch takes one: a small container would run out of them
@@ -527,8 +522,6 @@ async def main() -> None:
     runner = await start_health_server()
 
     await db.ensure_indexes()
-    await settings_store.init()      # settings saved from /botsettings
-    await cookies_store.restore()    # cookies uploaded earlier come back after a restart
 
     _log_tgcrypto()
     if config.TG_UPLOAD_SESSIONS >= 1:
@@ -547,24 +540,15 @@ async def main() -> None:
         api_hash=config.API_HASH,
         bot_token=config.BOT_TOKEN,
         workdir=config.SESSION_DIR,
-        plugins=dict(root="controls"),
         workers=config.TG_WORKERS,
         max_concurrent_transmissions=config.TG_MAX_CONCURRENT_TRANSMISSIONS,
     )
 
     await _start_bot(bot)
-    _register_helper_handlers(bot)
 
     me = await bot.get_me()
     log.info("Bot running as @%s", me.username)
-
-    # Telegram accepts 2000 MiB per file, 4000 MiB for a Premium account; the split size in
-    # helpers/utils.py is capped by it.
     config.ACCOUNT_IS_PREMIUM = bool(getattr(me, "is_premium", False))
-    from helpers.utils import split_limit_bytes
-    log.info("big files are split into parts of at most %d MiB (account: %s, SPLIT_SIZE_MB=%d)",
-             split_limit_bytes() // (1024 * 1024),
-             "Premium" if config.ACCOUNT_IS_PREMIUM else "standard, 2000 MiB per file", config.SPLIT_SIZE_MB)
 
     try:
         await bot.set_bot_commands([
