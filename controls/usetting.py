@@ -26,8 +26,9 @@ from pyrogram.types import (
 )
 
 from services.database import db
-from core.thumbnail import thumbnail_path
-from helpers import messages, panel
+from services import telegram as messages
+from services import telegram as panel
+from services.telegram import thumbnail_path
 
 log = logging.getLogger("bot")
 
