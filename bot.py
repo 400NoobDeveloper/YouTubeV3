@@ -20,7 +20,7 @@ from pyrogram.handlers.handler import Handler
 from pyrogram.types import BotCommand
 
 from services import variables as config
-from services.database import db
+from services.database import db, init as init_settings, restore as restore_cookies
 from handlers.youtube import register_youtube
 from aiohttp import web
 
@@ -495,24 +495,6 @@ def _check_config() -> None:
         log.warning("ADMIN_IDS not set - admin commands will be unavailable.")
 
 
-def _plugins_config():
-    """controls/ holds the command handlers (/start, /help, /privacy, /usersettings, /botsettings,
-    /stats, /broadcast). They are written as @Client.on_message plugins, so Pyrogram only knows about
-    them when the Client is created with plugins=dict(root="controls"). They import the core/ and
-    helpers/ packages; without those the import would crash the whole bot, so check first."""
-    import importlib.util
-
-    missing = [name for name in ("core", "helpers") if importlib.util.find_spec(name) is None]
-    if missing:
-        log.error(
-            "Commands are DISABLED: the %s package(s) imported by controls/ are not in the repo. "
-            "Add the folder(s) next to bot.py and redeploy.",
-            " and ".join(f"{m}/" for m in missing),
-        )
-        return None
-    return dict(root="controls")
-
-
 async def _start_bot(bot: Client) -> None:
     """Start the bot; if Telegram answers FLOOD_WAIT, wait it out and retry."""
     while True:
@@ -541,6 +523,8 @@ async def main() -> None:
     runner = await start_health_server()
 
     await db.ensure_indexes()
+    await init_settings()      # settings saved from /botsettings
+    await restore_cookies()    # cookies uploaded earlier come back after a restart
 
     _log_tgcrypto()
     if config.TG_UPLOAD_SESSIONS >= 1:
@@ -561,7 +545,7 @@ async def main() -> None:
         workdir=config.SESSION_DIR,
         workers=config.TG_WORKERS,
         max_concurrent_transmissions=config.TG_MAX_CONCURRENT_TRANSMISSIONS,
-        plugins=_plugins_config(),
+        plugins=dict(root="controls"),     # /start, /help, /usersettings, /botsettings, /stats ...
     )
 
     # handlers/youtube.py is not a plugin: it has to be registered by hand.
